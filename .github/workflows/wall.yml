@@ -8,32 +8,29 @@ permissions:
   contents: write
   issues: write
 
-concurrency:
-  group: wall
-  cancel-in-progress: false
-
 jobs:
   sign:
-    if: ${{ startsWith(github.event.issue.title, 'wall') || startsWith(github.event.issue.title, 'Wall') }}
+    if: ${{ (github.event.issue.title == 'wall' || github.event.issue.title == 'Wall' || github.event.issue.title == 'WALL') && github.event.issue.user.type != 'Bot' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Add the avatar
-        env:
-          LOGIN: ${{ github.event.issue.user.login }}
-        run: python3 scripts/wall.py "$LOGIN"
-
-      - name: Commit
+      - name: Add the avatar and push
         env:
           LOGIN: ${{ github.event.issue.user.login }}
         run: |
-          if git diff --quiet README.md; then exit 0; fi
           git config user.name "wall-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "wall: add @$LOGIN"
-          git pull --rebase
-          git push
+          for attempt in 1 2 3 4 5; do
+            git fetch --quiet origin main
+            git reset --quiet --hard origin/main
+            python3 scripts/wall.py "$LOGIN"
+            if git diff --quiet README.md; then exit 0; fi
+            git commit --quiet -am "wall: add @$LOGIN"
+            if git push --quiet origin HEAD:main; then exit 0; fi
+            sleep $((attempt * 3))
+          done
+          exit 1
 
       - name: Close the issue
         env:
