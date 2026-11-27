@@ -1,0 +1,44 @@
+name: wall
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: wall
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    if: ${{ startsWith(github.event.issue.title, 'wall') || startsWith(github.event.issue.title, 'Wall') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add the avatar
+        env:
+          LOGIN: ${{ github.event.issue.user.login }}
+        run: python3 scripts/wall.py "$LOGIN"
+
+      - name: Commit
+        env:
+          LOGIN: ${{ github.event.issue.user.login }}
+        run: |
+          if git diff --quiet README.md; then exit 0; fi
+          git config user.name "wall-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "wall: add @$LOGIN"
+          git pull --rebase
+          git push
+
+      - name: Close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+          LOGIN: ${{ github.event.issue.user.login }}
+        run: |
+          gh issue close "$NUMBER" --repo "$GITHUB_REPOSITORY" --comment "Thanks @$LOGIN, you're on the wall. It can take a minute for the README to refresh."
